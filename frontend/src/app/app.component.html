@@ -792,7 +792,7 @@
                     <select [(ngModel)]="item.tipoISV" style="padding:5px 6px; font-size:11.5px;">
                       <option value="ISV15">ISV 15%</option>
                       <option value="ISV18">ISV 18%</option>
-                      <option value="EXENTO">Exento</option>
+                      <option value="Exento">Exento</option>
                     </select>
                   </div>
                 </div>
@@ -3637,15 +3637,23 @@
             <div style="font-weight:700; color:#0f172a; margin-bottom:4px; font-size:11px;">Resumen comercial</div>
             <div class="preview-summary-row">
               <span>Subtotal:</span>
-              <span>L. {{ ((cotizacionSeleccionada?.total || 0) / 1.15) | number:'1.2-2' }}</span>
+              <span>L. {{ obtenerSubtotalCotizacion(cotizacionSeleccionada) | number:'1.2-2' }}</span>
+            </div>
+            <div *ngIf="obtenerExentoCotizacion(cotizacionSeleccionada) > 0" class="preview-summary-row">
+              <span>Exento:</span>
+              <span>L. {{ obtenerExentoCotizacion(cotizacionSeleccionada) | number:'1.2-2' }}</span>
+            </div>
+            <div class="preview-summary-row">
+              <span>Gravado 15%:</span>
+              <span>L. {{ obtenerGravado15Cotizacion(cotizacionSeleccionada) | number:'1.2-2' }}</span>
             </div>
             <div class="preview-summary-row">
               <span>ISV Estimado (15%):</span>
-              <span>L. {{ ((cotizacionSeleccionada?.total || 0) - ((cotizacionSeleccionada?.total || 0) / 1.15)) | number:'1.2-2' }}</span>
+              <span>L. {{ obtenerISV15Cotizacion(cotizacionSeleccionada) | number:'1.2-2' }}</span>
             </div>
             <div class="preview-summary-total" style="border-top-color:#0284c7; color:#0284c7;">
               <span>Total Cotizado:</span>
-              <span>L. {{ (cotizacionSeleccionada?.total || 0) | number:'1.2-2' }}</span>
+              <span>L. {{ obtenerTotalCotizacion(cotizacionSeleccionada) | number:'1.2-2' }}</span>
             </div>
           </div>
         </div>

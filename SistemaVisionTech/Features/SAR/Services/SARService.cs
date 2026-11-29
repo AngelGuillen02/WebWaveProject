@@ -159,18 +159,21 @@ namespace SistemaVisionTech.Features.SAR.Services
 
             foreach (var detalle in venta.Detalles)
             {
-                string tipo = detalle.Producto?.TipoISV ?? "ISV15";
-                switch (tipo)
+                string tipo = !string.IsNullOrWhiteSpace(detalle.TipoISV)
+                    ? detalle.TipoISV
+                    : (detalle.Producto?.TipoISV ?? "ISV15");
+
+                if (tipo.Equals("Exento", StringComparison.OrdinalIgnoreCase))
                 {
-                    case "Exento":
-                        exento += detalle.Total;
-                        break;
-                    case "ISV18":
-                        gravado18 += detalle.Total;
-                        break;
-                    default:
-                        gravado15 += detalle.Total;
-                        break;
+                    exento += detalle.Total;
+                }
+                else if (tipo.Equals("ISV18", StringComparison.OrdinalIgnoreCase))
+                {
+                    gravado18 += detalle.Total;
+                }
+                else
+                {
+                    gravado15 += detalle.Total;
                 }
             }
 
@@ -180,6 +183,16 @@ namespace SistemaVisionTech.Features.SAR.Services
 
             config.CorrelativoActual = siguienteCorrelativo;
             string numeroFactura = $"{prefijo}{siguienteCorrelativo:D8}";
+
+            decimal totalFinalFactura = totalCalculado > 0 ? totalCalculado : venta.Total;
+            venta.Total = totalFinalFactura;
+            if (venta.Pagos != null && venta.Pagos.Any())
+            {
+                foreach (var p in venta.Pagos)
+                {
+                    p.Monto = totalFinalFactura;
+                }
+            }
 
             FacturasEmitidas factura = new()
             {
@@ -195,7 +208,7 @@ namespace SistemaVisionTech.Features.SAR.Services
                 MontoGravado18 = gravado18,
                 ISV15 = isv15,
                 ISV18 = isv18,
-                Total = totalCalculado > 0 ? totalCalculado : venta.Total,
+                Total = totalFinalFactura,
                 Activo = true
             };
 

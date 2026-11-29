@@ -156,16 +156,33 @@ namespace SistemaVisionTech.Features.Ventas.Services
                 decimal descuento = Math.Min(descuentoSolicitado, descuentoMaximo);
                 decimal totalLinea = Math.Max(0, subtotal - descuento);
 
+                string tipoISV = !string.IsNullOrWhiteSpace(detalle.TipoISV)
+                    ? (detalle.TipoISV.Trim().Equals("EXENTO", StringComparison.OrdinalIgnoreCase) || detalle.TipoISV.Trim().Equals("Exento", StringComparison.OrdinalIgnoreCase) ? "Exento" : (detalle.TipoISV.Trim().Equals("ISV18", StringComparison.OrdinalIgnoreCase) ? "ISV18" : "ISV15"))
+                    : (!string.IsNullOrWhiteSpace(producto.TipoISV) ? producto.TipoISV : "ISV15");
+
                 detallesEntidad.Add(new VentasDetalles
                 {
                     ProductoId = detalle.ProductoId,
                     Cantidad = detalle.Cantidad,
                     Precio = precioUnitario,
-                    Total = totalLinea
+                    Total = totalLinea,
+                    TipoISV = tipoISV
                 });
             }
 
-            decimal totalVenta = detallesEntidad.Sum(d => d.Total);
+            decimal exentoVenta = 0, grav15Venta = 0, grav18Venta = 0;
+            foreach (var d in detallesEntidad)
+            {
+                if (d.TipoISV.Equals("Exento", StringComparison.OrdinalIgnoreCase))
+                    exentoVenta += d.Total;
+                else if (d.TipoISV.Equals("ISV18", StringComparison.OrdinalIgnoreCase))
+                    grav18Venta += d.Total;
+                else
+                    grav15Venta += d.Total;
+            }
+            decimal isv15Calculado = Math.Round(grav15Venta * 0.15m, 2);
+            decimal isv18Calculado = Math.Round(grav18Venta * 0.18m, 2);
+            decimal totalVenta = exentoVenta + grav15Venta + grav18Venta + isv15Calculado + isv18Calculado;
 
             // ==========================================
             // FLUJO 1: COTIZACIÓN (PROFORMA / ESTIMADO)
@@ -416,17 +433,34 @@ namespace SistemaVisionTech.Features.Ventas.Services
                 decimal subtotal = pu * det.Cantidad;
                 decimal totLinea = Math.Max(0, subtotal - det.Descuento);
 
+                string tipoISV = !string.IsNullOrWhiteSpace(det.TipoISV)
+                    ? (det.TipoISV.Trim().Equals("EXENTO", StringComparison.OrdinalIgnoreCase) || det.TipoISV.Trim().Equals("Exento", StringComparison.OrdinalIgnoreCase) ? "Exento" : (det.TipoISV.Trim().Equals("ISV18", StringComparison.OrdinalIgnoreCase) ? "ISV18" : "ISV15"))
+                    : (!string.IsNullOrWhiteSpace(prod.TipoISV) ? prod.TipoISV : "ISV15");
+
                 nuevosDetalles.Add(new VentasDetalles
                 {
                     VentaId = ventaId,
                     ProductoId = det.ProductoId,
                     Cantidad = det.Cantidad,
                     Precio = pu,
-                    Total = totLinea
+                    Total = totLinea,
+                    TipoISV = tipoISV
                 });
             }
 
-            decimal nuevoTotal = nuevosDetalles.Sum(d => d.Total);
+            decimal exentoNuevo = 0, grav15Nuevo = 0, grav18Nuevo = 0;
+            foreach (var d in nuevosDetalles)
+            {
+                if (d.TipoISV.Equals("Exento", StringComparison.OrdinalIgnoreCase))
+                    exentoNuevo += d.Total;
+                else if (d.TipoISV.Equals("ISV18", StringComparison.OrdinalIgnoreCase))
+                    grav18Nuevo += d.Total;
+                else
+                    grav15Nuevo += d.Total;
+            }
+            decimal isv15Nuevo = Math.Round(grav15Nuevo * 0.15m, 2);
+            decimal isv18Nuevo = Math.Round(grav18Nuevo * 0.18m, 2);
+            decimal nuevoTotal = exentoNuevo + grav15Nuevo + grav18Nuevo + isv15Nuevo + isv18Nuevo;
 
             if (totalAnterior != nuevoTotal)
             {
@@ -898,22 +932,43 @@ namespace SistemaVisionTech.Features.Ventas.Services
                 estadoTexto = v.EstadoVenta?.Nombre ?? (v.EstadoVentaId == 2 ? "Confirmada" : "Pendiente");
             }
 
+            decimal isv15Cot = 0, isv18Cot = 0, exentoCot = 0, grav15Cot = 0;
+            if (v.EsCotizacion)
+            {
+                foreach (var d in v.Detalles)
+                {
+                    string tipo = !string.IsNullOrWhiteSpace(d.TipoISV)
+                        ? d.TipoISV
+                        : (d.Producto?.TipoISV ?? "ISV15");
+
+                    if (tipo.Equals("Exento", StringComparison.OrdinalIgnoreCase))
+                        exentoCot += d.Total;
+                    else if (tipo.Equals("ISV18", StringComparison.OrdinalIgnoreCase))
+                        isv18Cot += Math.Round(d.Total * 0.18m, 2);
+                    else
+                    {
+                        grav15Cot += d.Total;
+                        isv15Cot += Math.Round(d.Total * 0.15m, 2);
+                    }
+                }
+            }
+
             return new VentasDto
             {
                 VentaId = v.VentaId,
                 ClienteId = v.ClienteId,
                 Cliente = v.Cliente?.Nombre ?? "Cliente general",
                 FechaVenta = v.FechaVenta,
-                Total = v.Total,
+                Total = factura?.Total ?? v.Total,
                 EstadoVenta = estadoTexto,
                 EsCotizacion = v.EsCotizacion,
                 NumeroCotizacion = v.NumeroCotizacion,
                 NumeroFactura = factura?.NumeroFactura,
                 CAI = factura?.CAI,
-                ISV15 = factura?.ISV15,
-                ISV18 = factura?.ISV18,
-                MontoExento = factura?.MontoExento,
-                MontoGravado15 = factura?.MontoGravado15,
+                ISV15 = factura?.ISV15 ?? (v.EsCotizacion ? isv15Cot : null),
+                ISV18 = factura?.ISV18 ?? (v.EsCotizacion ? isv18Cot : null),
+                MontoExento = factura?.MontoExento ?? (v.EsCotizacion ? exentoCot : null),
+                MontoGravado15 = factura?.MontoGravado15 ?? (v.EsCotizacion ? grav15Cot : null),
                 FechaFactura = factura?.FechaEmision,
                 Detalles = v.Detalles.Select(d => new VentaDetalleDto
                 {
@@ -922,7 +977,8 @@ namespace SistemaVisionTech.Features.Ventas.Services
                     Producto = d.Producto?.Nombre ?? $"Producto #{d.ProductoId}",
                     Cantidad = d.Cantidad,
                     Precio = d.Precio,
-                    Total = d.Total
+                    Total = d.Total,
+                    TipoISV = !string.IsNullOrWhiteSpace(d.TipoISV) ? d.TipoISV : (d.Producto?.TipoISV ?? "ISV15")
                 }).ToList(),
                 Pagos = v.Pagos.Select(p => new PagoVentaDto
                 {

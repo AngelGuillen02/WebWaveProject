@@ -1501,6 +1501,44 @@ export class AppComponent implements OnInit {
   }
 
 
+
+  obtenerSubtotalCotizacion(cot: any): number {
+    if (!cot) return 0;
+    if (cot.detalles && cot.detalles.length > 0) {
+      return cot.detalles.reduce((acc: number, d: any) => acc + (Number(d.total) || ((Number(d.precio) || 0) * (Number(d.cantidad) || 1))), 0);
+    }
+    return Number(cot.total) || 0;
+  }
+
+  obtenerExentoCotizacion(cot: any): number {
+    if (!cot || !cot.detalles) return cot?.montoExento || 0;
+    return cot.detalles
+      .filter((d: any) => (d.tipoISV || '').toUpperCase().includes('EX'))
+      .reduce((acc: number, d: any) => acc + (Number(d.total) || ((Number(d.precio) || 0) * (Number(d.cantidad) || 1))), 0);
+  }
+
+  obtenerGravado15Cotizacion(cot: any): number {
+    if (!cot || !cot.detalles) return cot?.montoGravado15 || 0;
+    return cot.detalles
+      .filter((d: any) => !(d.tipoISV || '').toUpperCase().includes('EX') && (d.tipoISV || '').toUpperCase() !== 'ISV18')
+      .reduce((acc: number, d: any) => acc + (Number(d.total) || ((Number(d.precio) || 0) * (Number(d.cantidad) || 1))), 0);
+  }
+
+  obtenerISV15Cotizacion(cot: any): number {
+    if (!cot) return 0;
+    if (cot.isv15 !== undefined && cot.isv15 !== null) return Number(cot.isv15);
+    return Math.round(this.obtenerGravado15Cotizacion(cot) * 0.15 * 100) / 100;
+  }
+
+  obtenerTotalCotizacion(cot: any): number {
+    if (!cot) return 0;
+    const sub = this.obtenerSubtotalCotizacion(cot);
+    const isv15 = this.obtenerISV15Cotizacion(cot);
+    const isv18 = cot.isv18 ? Number(cot.isv18) : 0;
+    const totalCalc = sub + isv15 + isv18;
+    return Number(cot.total) >= (totalCalc - 0.05) ? Number(cot.total) : totalCalc;
+  }
+
   async confirmarLimpiarTodasLasFacturas() {
     const confirmado = await this.confirmarAccion(
       '¿Eliminar Todas las Facturas?',
@@ -1544,19 +1582,22 @@ export class AppComponent implements OnInit {
 
   get gravado15Factura(): number {
     return this.facturaForm.items
-      .filter(i => i.tipoISV === 'ISV15')
+      .filter(i => {
+        const t = (i.tipoISV || '').toUpperCase();
+        return t === 'ISV15' || (!t.includes('EX') && t !== 'ISV18');
+      })
       .reduce((acc, i) => acc + this.calcularLineaTotal(i), 0);
   }
 
   get gravado18Factura(): number {
     return this.facturaForm.items
-      .filter(i => i.tipoISV === 'ISV18')
+      .filter(i => (i.tipoISV || '').toUpperCase() === 'ISV18')
       .reduce((acc, i) => acc + this.calcularLineaTotal(i), 0);
   }
 
   get exentoFactura(): number {
     return this.facturaForm.items
-      .filter(i => i.tipoISV === 'EXENTO')
+      .filter(i => (i.tipoISV || '').toUpperCase().includes('EX'))
       .reduce((acc, i) => acc + this.calcularLineaTotal(i), 0);
   }
 
@@ -1651,7 +1692,8 @@ export class AppComponent implements OnInit {
         productoId: Number(i.productoId),
         cantidad: Number(i.cantidad),
         precioUnitario: Number(i.precio),
-        descuento: Number(i.descuento || 0)
+        descuento: Number(i.descuento || 0),
+        tipoISV: (i.tipoISV || '').toUpperCase().includes('EX') ? 'Exento' : (i.tipoISV || 'ISV15')
       }))
     };
 
@@ -2031,13 +2073,15 @@ export class AppComponent implements OnInit {
     const itemsEditados: FacturaItemRow[] = (venta.detalles || []).map((d: any) => {
       const p = this.products.find(x => x.productoId == d.productoId);
       const nombreP = d.producto || p?.nombre || `Producto #${d.productoId}`;
+      const rawTipo = d.tipoISV || p?.tipoISV || 'ISV15';
+      const normTipo = rawTipo.toUpperCase().includes('EX') ? 'Exento' : (rawTipo.toUpperCase() === 'ISV18' ? 'ISV18' : 'ISV15');
       return {
         productoId: Number(d.productoId),
         nombre: nombreP,
         cantidad: Number(d.cantidad) || 1,
         precio: d.precio !== undefined ? Number(d.precio) : Number(p?.precioVenta || 0),
         descuento: Number(d.descuento || 0),
-        tipoISV: p?.tipoISV || 'ISV15',
+        tipoISV: normTipo,
         busqueda: nombreP,
         mostrarDropdown: false
       };
@@ -2130,7 +2174,8 @@ export class AppComponent implements OnInit {
         productoId: Number(i.productoId),
         cantidad: Number(i.cantidad),
         precioUnitario: Number(i.precio),
-        descuento: Number(i.descuento || 0)
+        descuento: Number(i.descuento || 0),
+        tipoISV: (i.tipoISV || '').toUpperCase().includes('EX') ? 'Exento' : (i.tipoISV || 'ISV15')
       }))
     };
 
@@ -2205,7 +2250,8 @@ export class AppComponent implements OnInit {
         productoId: Number(i.productoId),
         cantidad: Number(i.cantidad),
         precioUnitario: Number(i.precio),
-        descuento: Number(i.descuento || 0)
+        descuento: Number(i.descuento || 0),
+        tipoISV: (i.tipoISV || '').toUpperCase().includes('EX') ? 'Exento' : (i.tipoISV || 'ISV15')
       }))
     };
 
