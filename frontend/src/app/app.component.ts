@@ -760,6 +760,46 @@ export class AppComponent implements OnInit {
   archivoSeleccionadoNombre = '';
   columnasPreview: string[] = [];
 
+  private syncChannel?: BroadcastChannel;
+
+  @HostListener('window:focus')
+  onWindowFocus() {
+    if (!this.loginMode) {
+      this.loadProductsSilencioso();
+    }
+  }
+
+  notificarCambioCatalogo() {
+    try {
+      localStorage.setItem('vt_catalogo_sync', Date.now().toString());
+      if (this.syncChannel) {
+        this.syncChannel.postMessage({ type: 'CATALOGO_ACTUALIZADO', timestamp: Date.now() });
+      }
+    } catch (e) {}
+  }
+
+  loadProductsSilencioso() {
+    if (this.loginMode) return;
+    this.http.get<any[]>(`${this.api}/Productos`, this.getHeaders()).subscribe({
+      next: (data) => {
+        const items = Array.isArray(data) ? data : [];
+        this.products = items.map((p: any) => ({
+          productoId: p.productoId,
+          nombre: p.nombre,
+          codigo: p.codigoBarras || p.codigo || '—',
+          codigoBarras: p.codigoBarras,
+          precioVenta: p.precio ?? p.precioVenta ?? 0,
+          precio: p.precio ?? 0,
+          stock: p.stock ?? 0,
+          tipoISV: p.tipoISV || 'ISV15',
+          activo: p.activo ?? true
+        }));
+        this.stats[1].value = this.products.length.toString();
+      },
+      error: () => {}
+    });
+  }
+
   constructor() {
     if (!this.loginMode) {
       this.loadData();
@@ -773,6 +813,27 @@ export class AppComponent implements OnInit {
         error: () => {}
       });
     }
+
+    try {
+      if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (event: StorageEvent) => {
+          if (event.key === 'vt_catalogo_sync' && !this.loginMode) {
+            this.loadProductsSilencioso();
+            this.loadInventory();
+          }
+        });
+
+        if (typeof BroadcastChannel !== 'undefined') {
+          this.syncChannel = new BroadcastChannel('vt_sync_channel');
+          this.syncChannel.onmessage = (ev) => {
+            if (ev.data?.type === 'CATALOGO_ACTUALIZADO' && !this.loginMode) {
+              this.loadProductsSilencioso();
+              this.loadInventory();
+            }
+          };
+        }
+      }
+    } catch (e) {}
   }
 
   // Encabezados HTTP con Token JWT
@@ -999,7 +1060,7 @@ export class AppComponent implements OnInit {
           if (!this.nuevaVenta.productoId || !this.products.some(p => p.productoId === this.nuevaVenta.productoId)) {
             this.nuevaVenta.productoId = this.products[0].productoId!;
           }
-          if (this.facturaForm.items.length > 0 && !this.facturaForm.items[0].nombre) {
+          if (this.facturaForm.items.length === 1 && !this.facturaForm.items[0].nombre && this.facturaForm.items[0].productoId === 0 && !this.facturaForm.items[0].mostrarDropdown) {
             this.facturaForm.items[0].productoId = this.products[0].productoId!;
             this.onProductoCambio(this.facturaForm.items[0]);
           }
@@ -1386,6 +1447,9 @@ export class AppComponent implements OnInit {
 
   onInputBusquedaProducto(item: FacturaItemRow) {
     item.mostrarDropdown = true;
+    if (this.obtenerProductosFiltrados(item.busqueda).length === 0) {
+      this.loadProductsSilencioso();
+    }
   }
 
   cerrarDropdownConRetraso(item: FacturaItemRow) {
@@ -1399,6 +1463,7 @@ export class AppComponent implements OnInit {
   }
 
   abrirDropdownProducto(item: FacturaItemRow, event?: any) {
+    this.loadProductsSilencioso();
     this.facturaForm.items.forEach(it => {
       if (it !== item) it.mostrarDropdown = false;
     });
@@ -1432,6 +1497,7 @@ export class AppComponent implements OnInit {
       busqueda: '',
       mostrarDropdown: true
     });
+    this.loadProductsSilencioso();
   }
 
 
@@ -2858,6 +2924,7 @@ export class AppComponent implements OnInit {
         this.showEditarProductoModal = false;
         this.notificarExito('Producto Actualizado', 'Producto actualizado con éxito.');
         this.loadProducts();
+        this.notificarCambioCatalogo();
         if (this.isSuperUsuario) {
           this.loadAuditoriaLogs();
         }
@@ -2886,6 +2953,7 @@ export class AppComponent implements OnInit {
         this.notificarExito('Eliminado', 'Producto eliminado.');
         this.loadProducts();
         this.loadInventory();
+        this.notificarCambioCatalogo();
         if (this.isSuperUsuario) {
           this.loadAuditoriaLogs();
         }
@@ -3148,6 +3216,7 @@ export class AppComponent implements OnInit {
         this.loadProducts();
         this.loadInventory();
         this.loadMovimientos();
+        this.notificarCambioCatalogo();
         if (this.isSuperUsuario) {
           this.loadAuditoriaLogs();
         }

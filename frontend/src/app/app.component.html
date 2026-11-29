@@ -761,7 +761,10 @@
                     <div *ngIf="obtenerProductosFiltrados(item.busqueda).length === 0" 
                          style="padding:14px; text-align:center; color:#64748b; font-size:12px;">
                       No se encontraron productos con "<b>{{ item.busqueda }}</b>"
-                      <div style="margin-top:8px;">
+                      <div style="margin-top:8px; display:flex; gap:6px; justify-content:center; align-items:center;">
+                        <button type="button" class="btn-action secondary" (mousedown)="$event.preventDefault(); loadProductsSilencioso()" style="font-size:11px; padding:4px 10px;" title="Actualizar catálogo de productos">
+                          🔄 Actualizar catálogo
+                        </button>
                         <button type="button" class="btn-action primary" (mousedown)="$event.preventDefault(); abrirModalNuevoProducto()" style="font-size:11px; padding:4px 10px;">
                           + Crear producto ahora
                         </button>
