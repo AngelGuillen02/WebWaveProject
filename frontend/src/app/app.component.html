@@ -632,7 +632,7 @@
             <!-- Fecha de Emisión -->
             <div class="form-group">
               <label>Fecha de Emisión:</label>
-              <input type="date" [(ngModel)]="facturaForm.fecha">
+              <input type="date" [ngModel]="getFechaHoyHonduras()" [ngModelOptions]="{standalone: true}" disabled>
             </div>
 
             <!-- Bloque de 3 columnas de metadatos SAR / Cotización -->

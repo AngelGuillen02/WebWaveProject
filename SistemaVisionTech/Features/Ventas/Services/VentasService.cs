@@ -563,6 +563,8 @@ namespace SistemaVisionTech.Features.Ventas.Services
                 // Reemplazar detalles de la venta
                 _context.VentasDetalles.RemoveRange(venta.Detalles);
                 venta.ClienteId = dto.ClienteId;
+                if (venta.EsCotizacion)
+                    venta.FechaVenta = DateTime.UtcNow;
                 venta.Total = nuevoTotal;
                 venta.Rtn = nuevoCliente.RTN ?? string.Empty;
                 venta.Detalles = nuevosDetalles;
@@ -694,6 +696,7 @@ namespace SistemaVisionTech.Features.Ventas.Services
 
                 // Cambiar a venta formal confirmada
                 venta.EsCotizacion = false;
+                venta.FechaVenta = DateTime.UtcNow;
                 venta.EstadoVentaId = (int)EstadoVentaEnum.Confirmada;
 
                 // Bitácora de auditoría

@@ -1678,6 +1678,7 @@ export class AppComponent implements OnInit {
       return;
     }
 
+    this.facturaForm.fecha = AppComponent.getFechaHoyHonduras();
     this.generandoFactura = true;
     const isCotizacion = this.facturaForm.tipoDocumento === 'Cotizacion';
     const payload = {
@@ -2249,15 +2250,7 @@ export class AppComponent implements OnInit {
       this.loadClientes();
     }
 
-    let fechaDoc = AppComponent.getFechaHoyHonduras();
-    if (venta.fechaVenta) {
-      try {
-        const d = new Date(venta.fechaVenta);
-        if (!isNaN(d.getTime())) {
-          fechaDoc = d.toISOString().substring(0, 10);
-        }
-      } catch (e) {}
-    }
+    const fechaDoc = AppComponent.getFechaHoyHonduras();
 
     const itemsEditados: FacturaItemRow[] = (venta.detalles || []).map((d: any) => {
       const p = this.products.find(x => x.productoId == d.productoId);
@@ -2355,6 +2348,7 @@ export class AppComponent implements OnInit {
       return;
     }
 
+    this.facturaForm.fecha = AppComponent.getFechaHoyHonduras();
     this.guardandoEdicionCotizacion = true;
     const payload = {
       clienteId: Number(this.facturaForm.clienteId || this.cotizacionEditando.clienteId || 1),
